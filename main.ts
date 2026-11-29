@@ -95,7 +95,7 @@ await runBars({
     }
     if (curValue > wantValue) {
       const gap = curValue - wantValue;
-      if (gap < minNotional && heldQty > 0n && gap < curValue) return [];
+      if (gap < minNotional && gap < curValue) return [];
       const meta = state.hello.symbols[0]!;
       const price = state.close(symbol);
       if (price === null || price === 0n) return [];
@@ -103,6 +103,10 @@ await runBars({
       let qty = (gap * 10n ** BigInt(meta.qty_scale + meta.price_scale)) / (price * 10n ** BigInt(state.hello.capital.quote_scale));
       if (qty <= 0n) return [];
       if (qty >= heldQty) qty = heldQty;
+      // The truncation above can shave the value just under the minimum
+      // notional; a partial sell that small is rejected by the harness, so
+      // skip it and wait for the next signal instead of sending a dead order.
+      if (qty < heldQty && state.value(symbol, qty) < minNotional) return [];
       const order: SellInput = { side: 'sell', symbol, qty, max_slippage_bps: MAX_SLIPPAGE_BPS };
       return [order];
     }
